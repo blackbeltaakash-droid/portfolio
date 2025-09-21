@@ -101,12 +101,12 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebas
 import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 import { getFirestore, collection, onSnapshot, doc, setDoc, serverTimestamp, addDoc, query, deleteDoc, updateDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-// Your Firebase config here
+// Correct Firebase config
 const firebaseConfig = {
   apiKey: "AIzaSyCptiEu35ubX3wVZ6xmpPGjqlUJRJsubXE",
   authDomain: "portfolio-c72d6.firebaseapp.com",
   projectId: "portfolio-c72d6",
-  storageBucket: "portfolio-c72d6.firebasestorage.app",
+  storageBucket: "portfolio-c72d6.appspot.com", // <-- CORRECTED!
   messagingSenderId: "785448931116",
   appId: "1:785448931116:web:771fc49ee8808aa2c52689",
   measurementId: "G-38JG6PMD7H"
@@ -137,10 +137,10 @@ const initializeAndAuth = async () => {
         const app = initializeApp(firebaseConfig);
         auth = getAuth(app);
         db = getFirestore(app);
-        
+
         if (initialAuthToken) await signInWithCustomToken(auth, initialAuthToken);
         else await signInAnonymously(auth);
-        
+
         userId = auth.currentUser.uid;
         userIdSpan.textContent = userId;
         listenToPortfolioItems();
@@ -227,4 +227,3 @@ window.onload=initializeAndAuth;
 </script>
 </body>
 </html>
-
