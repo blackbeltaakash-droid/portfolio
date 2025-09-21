@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Flat Portfolio</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Times+New+Roman:wght@400&display=swap');
+        body {
+            font-family: 'Times New Roman', Times, serif;
+            background-color: #ffffff;
+            color: #000000;
+        }
+        .font-small {
+            font-size: 10px;
+        }
+        .font-medium {
+            font-size: 12px;
+        }
+        .font-large {
+            font-size: 14px;
+        }
+        .box {
+            background-color: transparent;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            border-radius: 0.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            align-items: center;
+            text-align: center;
+        }
+        .item-image {
+            width: 12rem;
+            object-fit: contain;
+        }
+    </style>
+</head>
+<body class="font-medium flex flex-col items-start p-8">
+
+    <main class="w-full max-w-4xl mx-auto mt-8">
+        <p class="text-gray-400">user: <span id="user-id">loading...</span></p>
+        <h2 class="text-black mb-4">work</h2>
+        <div id="work-content" class="grid grid-cols-3 gap-8">
+            <!-- All content will be dynamically loaded here -->
+        </div>
+    </main>
+
+    <!-- Admin Panels -->
+    <div class="fixed bottom-8 right-8 w-2/5 bg-white text-black p-2 rounded-xl">
+        <h3 class="text-xs mb-2">add new item</h3>
+        <div class="space-y-2">
+            <input type="text" id="item-title-input" placeholder="item title" class="w-full p-1 rounded-lg text-black text-xs border border-gray-300">
+            <input type="text" id="item-desc-input" placeholder="description" class="w-full p-1 rounded-lg text-black text-xs border border-gray-300">
+            <input type="text" id="item-img-input" placeholder="image url" class="w-full p-1 rounded-lg text-black text-xs border border-gray-300">
+            <input type="text" id="item-audio-input" placeholder="audio url" class="w-full p-1 rounded-lg text-black text-xs border border-gray-300">
+            <button id="add-item-button" class="w-full bg-blue-600 py-1 rounded-lg text-xs text-white hover:bg-blue-700 transition-colors">add item</button>
+        </div>
+        
+        <div class="mt-4 pt-4 border-t border-gray-200">
+            <h3 class="text-xs mb-2">edit / delete item</h3>
+            <input type="text" id="item-id-input" placeholder="item id" class="w-full p-1 rounded-lg text-black text-xs border border-gray-300 mb-2">
+            <div class="space-y-2">
+                <input type="text" id="edit-title-input" placeholder="new title" class="w-full p-1 rounded-lg text-black text-xs border border-gray-300">
+                <input type="text" id="edit-desc-input" placeholder="new description" class="w-full p-1 rounded-lg text-black text-xs border border-gray-300">
+                <input type="text" id="edit-img-input" placeholder="new image url" class="w-full p-1 rounded-lg text-black text-xs border border-gray-300">
+                <input type="text" id="edit-audio-input" placeholder="new audio url" class="w-full p-1 rounded-lg text-black text-xs border border-gray-300">
+                <button id="edit-item-button" class="w-full bg-blue-500 py-1 rounded-lg text-xs text-white hover:bg-blue-600 transition-colors">edit item</button>
+                <button id="delete-item-button" class="w-full bg-red-500 py-1 rounded-lg text-xs text-white hover:bg-red-600 transition-colors">delete item</button>
+            </div>
+        </div>
+        
+        <div class="mt-4 pt-4 border-t border-gray-200">
+            <h3 class="text-xs mb-2">font size</h3>
+            <select id="font-size-select" class="w-full p-1 rounded-lg text-black text-xs border border-gray-300 bg-white">
+                <option value="small">small</option>
+                <option value="medium" selected>medium</option>
+                <option value="large">large</option>
+            </select>
+        </div>
+    </div>
+
+    <!-- Firebase SDKs -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, onSnapshot, doc, setDoc, serverTimestamp, addDoc, query, deleteDoc, updateDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Global variables
+        let db;
+        let auth;
+        let userId;
+
+        // Element references
+        const userIdSpan = document.getElementById('user-id');
+        const workContent = document.getElementById('work-content');
+        const itemTitleInput = document.getElementById('item-title-input');
+        const itemDescInput = document.getElementById('item-desc-input');
+        const itemImgInput = document.getElementById('item-img-input');
+        const itemAudioInput = document.getElementById('item-audio-input');
+        const addItemButton = document.getElementById('add-item-button');
+        const itemIdInput = document.getElementById('item-id-input');
+        const editTitleInput = document.getElementById('edit-title-input');
+        const editDescInput = document.getElementById('edit-desc-input');
+        const editImgInput = document.getElementById('edit-img-input');
+        const editAudioInput = document.getElementById('edit-audio-input');
+        const editItemButton = document.getElementById('edit-item-button');
+        const deleteItemButton = document.getElementById('delete-item-button');
+        const fontSizeSelect = document.getElementById('font-size-select');
+        
+        // Environment variables
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        // Function to initialize Firebase and authenticate
+        const initializeAndAuth = async () => {
+            try {
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+                
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                
+                userId = auth.currentUser.uid;
+                userIdSpan.textContent = userId;
+
+                // Start listening to the database collections
+                listenToPortfolioItems();
+
+            } catch (error) {
+                console.error("Initialization or authentication failed:", error);
+                userIdSpan.textContent = "error";
+            }
+        };
+
+        // Listen for changes in the portfolio items collection
+        const listenToPortfolioItems = () => {
+            const itemsCollectionRef = collection(db, `/artifacts/${appId}/users/${userId}/portfolioItems`);
+            onSnapshot(query(itemsCollectionRef), (snapshot) => {
+                // Clear existing items from the container
+                workContent.innerHTML = '';
+                
+                snapshot.forEach((doc) => {
+                    const item = doc.data();
+                    const itemDiv = document.createElement('div');
+                    itemDiv.className = 'box';
+                    
+                    let imageHtml = '';
+                    if (item.imageUrl) {
+                        imageHtml = `<img src="${item.imageUrl}" alt="${item.title}" class="item-image mb-2">`;
+                    }
+                    
+                    let audioHtml = '';
+                    if (item.audioUrl) {
+                        audioHtml = `<audio controls src="${item.audioUrl}" class="w-full mt-2"></audio>`;
+                    }
+
+                    itemDiv.innerHTML = `
+                        <p class="text-xs text-black flex items-center gap-1 border border-black rounded-full px-2 py-1 mb-2">
+                            ID: ${doc.id}
+                            <button class="copy-id-button text-xs bg-gray-200 px-1 rounded hover:bg-gray-300 transition-colors" data-id="${doc.id}">Copy</button>
+                        </p>
+                        ${imageHtml}
+                        <p class="text-center">${item.title}</p>
+                        <p class="text-center">${item.description}</p>
+                        ${audioHtml}
+                    `;
+                    
+                    workContent.appendChild(itemDiv);
+                });
+            }, (error) => {
+                console.error("Error fetching portfolio items:", error);
+            });
+        };
+
+        // Function to add a new portfolio item
+        const addPortfolioItem = async () => {
+            const title = itemTitleInput.value.trim();
+            const description = itemDescInput.value.trim();
+            const imageUrl = itemImgInput.value.trim();
+            const audioUrl = itemAudioInput.value.trim();
+            
+            if (!title) {
+                console.log("title is required.");
+                return;
+            }
+            
+            const itemsCollectionRef = collection(db, `/artifacts/${appId}/users/${userId}/portfolioItems`);
+            
+            try {
+                await addDoc(itemsCollectionRef, {
+                    title: title,
+                    description: description,
+                    imageUrl: imageUrl,
+                    audioUrl: audioUrl,
+                    createdAt: serverTimestamp()
+                });
+                // Clear inputs after successful add
+                itemTitleInput.value = '';
+                itemDescInput.value = '';
+                itemImgInput.value = '';
+                itemAudioInput.value = '';
+            } catch (error) {
+                console.error("error adding portfolio item:", error);
+            }
+        };
+
+        // Function to edit an existing portfolio item
+        const editPortfolioItem = async () => {
+            const docId = itemIdInput.value.trim();
+            const newTitle = editTitleInput.value.trim();
+            const newDesc = editDescInput.value.trim();
+            const newImgUrl = editImgInput.value.trim();
+            const newAudioUrl = editAudioInput.value.trim();
+
+            if (!docId) {
+                console.log("item ID is required to edit.");
+                return;
+            }
+
+            const docRef = doc(db, `/artifacts/${appId}/users/${userId}/portfolioItems/${docId}`);
+            
+            const updates = {};
+            if (newTitle) updates.title = newTitle;
+            if (newDesc) updates.description = newDesc;
+            if (newImgUrl) updates.imageUrl = newImgUrl;
+            if (newAudioUrl) updates.audioUrl = newAudioUrl;
+
+            if (Object.keys(updates).length === 0) {
+                console.log("No fields to update.");
+                return;
+            }
+
+            try {
+                await updateDoc(docRef, updates);
+                console.log("Document successfully updated!");
+                itemIdInput.value = '';
+                editTitleInput.value = '';
+                editDescInput.value = '';
+                editImgInput.value = '';
+                editAudioInput.value = '';
+            } catch (error) {
+                console.error("Error editing document:", error);
+            }
+        };
+
+        // Function to delete a portfolio item
+        const deletePortfolioItem = async () => {
+            const docId = itemIdInput.value.trim();
+            if (!docId) {
+                console.log("item ID is required to delete.");
+                return;
+            }
+
+            const docRef = doc(db, `/artifacts/${appId}/users/${userId}/portfolioItems/${docId}`);
+
+            try {
+                await deleteDoc(docRef);
+                console.log("Document successfully deleted!");
+                itemIdInput.value = '';
+            } catch (error) {
+                console.error("Error deleting document:", error);
+            }
+        };
+        
+        // Event listener for font size toggle
+        fontSizeSelect.addEventListener('change', (event) => {
+            const newSize = event.target.value;
+            document.body.classList.remove('font-small', 'font-medium', 'font-large');
+            document.body.classList.add(`font-${newSize}`);
+        });
+
+        // Add event listener to the add item button
+        addItemButton.addEventListener('click', addPortfolioItem);
+        editItemButton.addEventListener('click', editPortfolioItem);
+        deleteItemButton.addEventListener('click', deletePortfolioItem);
+
+        // Add event listener to handle copying the ID
+        document.addEventListener('click', (event) => {
+            if (event.target.classList.contains('copy-id-button')) {
+                const itemId = event.target.dataset.id;
+                itemIdInput.value = itemId;
+            }
+        });
+
+        // Start the process on window load
+        window.onload = initializeAndAuth;
+    </script>
+</body>
+</html>
+
